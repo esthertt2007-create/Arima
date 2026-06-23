@@ -3,8 +3,8 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from datetime import datetime, timedelta
-import plotly.graph_objects as px
-import plotly.express as ex
+import plotly.express as px         # Fixed: Standard Plotly Express alias
+import plotly.graph_objects as go   # Fixed: Standard Graph Objects alias
 from statsmodels.tsa.arima.model import ARIMA
 import pmdarima as pm
 import warnings
@@ -23,11 +23,10 @@ fits an automated **ARIMA model**, and forecasts the stock behavior for **June 2
 # --- Sidebar Input ---
 st.sidebar.header("Stock Selection Settings")
 
-# Sample list of popular Nifty stocks. Users can type any valid NSE ticker.
+# Sample list of popular Nifty stocks.
 ticker_list = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "BHARTIARTL.NS", "SBI-N.NS", "ITC.NS"]
 selected_ticker = st.sidebar.selectbox("Select a Stock Ticker (or type custom .NS ticker):", ticker_list)
 
-# Fallback text input for tickers not in the list
 custom_ticker = st.sidebar.text_input("Or enter any other Yahoo Finance NSE Ticker (e.g., TATAMOTORS.NS):")
 if custom_ticker:
     selected_ticker = custom_ticker.strip().upper()
@@ -53,7 +52,7 @@ if selected_ticker:
             
         st.success(f"Successfully loaded data for {selected_ticker}!")
         
-        # Resample data to weekly or monthly to ensure ARIMA stability and speed
+        # Resample data to weekly to ensure ARIMA stability and speed
         df_close = df['Close'].resample('W').last().dropna()
         
         # --- Metrics Calculation ---
@@ -84,7 +83,6 @@ if selected_ticker:
                 june_2027_forecast = forecast_series['2027-06']
                 
                 if june_2027_forecast.empty:
-                    # In case the structural date math falls just short, pull the nearest future window
                     june_2027_forecast = forecast_series.tail(4)
                 
                 # Expected final forecasted price at the end of June 2027
@@ -121,13 +119,11 @@ if selected_ticker:
         st.markdown("---")
         st.subheader(f"📈 Multi-Graph Forecasting Visualizations ({selected_ticker})")
         
-        # Combining data frames for visualization steps
         hist_df = pd.DataFrame({'Price': df_close, 'Type': 'Historical'})
         fore_df = pd.DataFrame({'Price': forecast_series, 'Type': 'Forecasted'})
-        june_df = pd.DataFrame({'Price': june_2027_forecast, 'Type': 'June 2027 Focus'})
         combined_df = pd.concat([hist_df, fore_df])
 
-        # Graph 1: Comprehensive Interactive Line Graph
+        # Graph 1: Line Graph
         st.write("### 1. Line Graph: Historical Trend & Future Projections")
         fig_line = px.line(combined_df.reset_index(), x='index', y='Price', color='Type',
                            labels={'index': 'Date', 'Price': 'Stock Price (INR)'},
@@ -136,26 +132,25 @@ if selected_ticker:
         fig_line.update_layout(hovermode="x unified")
         st.plotly_chart(fig_line, use_container_width=True)
 
-        # Tabs for structural breakdown of Bar & Histogram views
+        # Tabs for Bar & Histogram layouts
         tab1, tab2 = st.tabs(["June 2027 Target Bar Chart", "Historical/Forecast Variance Histogram"])
         
         with tab1:
             st.write("### 2. Bar Graph: Predicted June 2027 Targets")
-            # Create a localized bar chart tracking expected weekly price variations across June 2027
             june_plot_df = june_2027_forecast.reset_index()
             june_plot_df.columns = ['Date', 'Projected Price']
             june_plot_df['Date'] = june_plot_df['Date'].dt.strftime('%Y-%m-%d')
             
+            # Fixed: Changed to px.colors
             fig_bar = px.bar(june_plot_df, x='Date', y='Projected Price',
                              title=f"June 2027 Projected Price Benchmarks",
                              color='Projected Price',
-                             color_continuous_scale=ex.colors.sequential.Greens if price_change >= 0 else ex.colors.sequential.Reds)
+                             color_continuous_scale=px.colors.sequential.Greens if price_change >= 0 else px.colors.sequential.Reds)
             fig_bar.update_traces(hovertemplate="<b>Date:</b> %{x}<br><b>Expected Close:</b> ₹%{y:.2f}")
             st.plotly_chart(fig_bar, use_container_width=True)
             
         with tab2:
             st.write("### 3. Histogram Graph: Distribution of Projected Deviations")
-            # Histogram mapping variance movements
             combined_diffs = combined_df['Price'].pct_change().dropna() * 100
             fig_hist = px.histogram(combined_diffs, x='Price', 
                                     labels={'Price': 'Percentage Change (%)'},
@@ -164,7 +159,6 @@ if selected_ticker:
             fig_hist.update_traces(hovertemplate="<b>Return Range:</b> %{x}%<br><b>Frequency Count:</b> %{y}")
             st.plotly_chart(fig_hist, use_container_width=True)
 
-        # Raw data frame display setup
         with st.expander("View Data Point Breakdown Table"):
             st.write("#### Raw June 2027 Data Projections")
             st.dataframe(june_2027_forecast.rename("Forecasted Price (INR)"))
