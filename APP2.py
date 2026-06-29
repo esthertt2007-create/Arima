@@ -176,8 +176,14 @@ if selected_ticker:
         
         with tab1:
             st.write("### 2. Bar Graph: Month-on-Month Target Trajectory")
-            future_plot_df = fore_df.reset_index()
-            future_plot_df.columns = ['Month', 'Projected Price']
+            
+            # FIXED: Explicitly construct the DataFrame from the series to guarantee exactly 2 columns
+            future_plot_df = pd.DataFrame({
+                'Month': forecast_series.index,
+                'Projected Price': forecast_series.values
+            })
+            
+            # Format the month text cleanly
             future_plot_df['Formatted Month'] = future_plot_df['Month'].dt.strftime('%B %Y')
             
             fig_bar = px.bar(future_plot_df, x='Formatted Month', y='Projected Price',
